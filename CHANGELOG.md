@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 2.12.1
+
+Fixes to the advice given for pending updates, missing drivers and leftover
+packages. Same finding IDs, no new option, still read-only.
 
 - `APT-SECURITY-UPGRADES`, `APT-UPGRADES` and `KRN-PENDING` recognise updates
   that `apt upgrade` keeps back because another package must be removed. They
