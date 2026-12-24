@@ -67,6 +67,39 @@ else
     # with 'snap refresh --hold NAME' shows 'held' in the Notes of 'snap list'.
     snap_table="$(snap list 2>/dev/null)"
     held_snaps="$(awk 'NR>1 && $NF ~ /(^|,)held(,|$)/ {print $1}' <<<"$snap_table")"
+
+    # Updates offered but not installed. 'last:' above is the date of the last
+    # automatic CHECK, not of an update: the Snap Store may answer "no update"
+    # to automatic checks for days (progressive releases) while the new version
+    # is there for whoever asks. 'snap refresh --list' only lists, and installs
+    # nothing; the local snapd asks the Snap Store (network). Its messages are
+    # translated, so only lines that start with the name of an installed snap
+    # and have a revision number are kept. Snaps on hold are reported apart.
+    # The date the installed revision was set up comes from the local snapd
+    # API (see the channel branches below for its layout).
+    snap_pending=""; snap_pending_old=""; snap_list_ok=1
+    if snap_offers="$(run snap refresh --list)"; then
+        snap_pending="$({ awk 'NR>1 {print "I", $1, $2}' <<<"$snap_table"
+                          awk '{print "H", $0}' <<<"$held_snaps"
+                          run snap debug api /v2/snaps | awk '
+                              /^    \{$/ { n = ""; d = "" }
+                              /^      "name": /         { n = $2 }
+                              /^      "install-date": / { d = $2 }
+                              /^    \},?$/ { gsub(/[",]/, "", n); gsub(/[",]/, "", d); if (n != "" && d != "") print "D", n, substr(d, 1, 10) }'
+                          awk '{print "O", $0}' <<<"$snap_offers"; } | awk '
+            $1 == "I" { ver[$2] = $3 }
+            $1 == "H" { held[$2] = 1 }
+            $1 == "D" { since[$2] = $3 }
+            $1 == "O" && ($2 in ver) && !($2 in held) && $4 ~ /^[0-9]+$/ {
+                print $2, ver[$2], "->", $3, "(" (($2 in since) ? since[$2] : "?") ")" }')"
+        # Dates are YYYY-MM-DD: they compare as text.
+        snap_pending_old="$(awk -v limit="$(date -d "-${SNAP_REFRESH_MAX_AGE} days" '+%Y-%m-%d')" '
+            { d = $NF; gsub(/[()]/, "", d) } d ~ /^[0-9]/ && d < limit' <<<"$snap_pending")"
+    else
+        snap_list_ok=0
+        partial SNAP-REFRESH "$(t SNAP-REFRESH.partial.3)"
+    fi
+
     if ! refresh_time="$(run snap refresh --time --abs-time)"; then
         partial SNAP-REFRESH "$(t SNAP-REFRESH.partial.1)"
     else
@@ -113,8 +146,28 @@ else
                     action "sudo snap refresh" SNAP-REFRESH.stale.act.3
                     caution SNAP-REFRESH.stale.caution
                     evidence "$(t SNAP-REFRESH.ev.3)" "$refresh_time"
+                    evidence "$(t SNAP-REFRESH.ev.4)" "$snap_pending"
+                elif [[ -n "$snap_pending" ]]; then
+                    # Normal for a few hours after a release (INFO). When the
+                    # installed version is old too, automatic updates are not
+                    # bringing the new one (WARNING).
+                    if [[ -n "$snap_pending_old" ]]; then
+                        finding WARNING SNAP-REFRESH "$(t SNAP-REFRESH.late.title n="$(wc -l <<<"$snap_pending_old")" days="$SNAP_REFRESH_MAX_AGE")"
+                        impact SNAP-REFRESH.late.impact
+                    else
+                        finding INFO SNAP-REFRESH "$(t SNAP-REFRESH.pending.title n="$(wc -l <<<"$snap_pending")")"
+                        impact SNAP-REFRESH.pending.impact
+                    fi
+                    action "snap refresh --list" SNAP-REFRESH.pending.act.1
+                    action "sudo snap refresh" SNAP-REFRESH.pending.act.2
+                    caution SNAP-REFRESH.pending.caution
+                    evidence "$(t SNAP-REFRESH.ev.4)" "$snap_pending"
                 elif [[ -z "$held_snaps" ]]; then
-                    finding OK SNAP-REFRESH "$(t SNAP-REFRESH.ok.title days="$refresh_age")"
+                    if (( snap_list_ok )); then
+                        finding OK SNAP-REFRESH "$(t SNAP-REFRESH.ok.title days="$refresh_age")"
+                    else
+                        finding OK SNAP-REFRESH "$(t SNAP-REFRESH.checked.title days="$refresh_age")"
+                    fi
                 fi
             fi
         fi

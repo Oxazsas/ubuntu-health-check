@@ -160,8 +160,30 @@ fi
 (( installed_ok == 1 && ${#obsolete[@]} == 0 )) && finding OK APT-OBSOLETE "$(t APT-OBSOLETE.ok.title)"
 
 # ---- residual configuration (removed packages whose config files remain) --------
-residual="$(dpkg -l 2>/dev/null | awk '$1=="rc"{print $2}')"
-if [[ -n "$residual" ]]; then
+# Exception: GRUB. All grub-* boot loader packages share /etc/default/grub, and
+# purging a removed one (often grub-pc on a UEFI computer) deletes that file
+# without condition, then offers to empty /boot/grub, which can make the
+# computer unbootable. While another GRUB package is installed, the leftover
+# ones are kept out of the proposed commands.
+dpkg_table="$(dpkg -l 2>/dev/null)"
+residual="$(awk '$1=="rc"{print $2}' <<<"$dpkg_table")"
+residual_grub=""; residual_other="$residual"
+if awk '$1 ~ /^.i/ && $2 ~ /^grub-/ {f=1} END {exit !f}' <<<"$dpkg_table"; then
+    residual_grub="$(grep '^grub-' <<<"$residual")"
+    residual_other="$(grep -v '^grub-' <<<"$residual")"
+fi
+if [[ -n "$residual_grub" ]]; then
+    finding INFO APT-RESIDUAL "$(t APT-RESIDUAL.info.title n="$(wc -l <<<"$residual")")"
+    impact APT-RESIDUAL.grub.impact
+    if [[ -n "$residual_other" ]]; then
+        action "apt purge --simulate '~c !~n^grub-'" APT-RESIDUAL.grub.act.1
+        action "sudo apt purge '~c !~n^grub-'" APT-RESIDUAL.info.act.2
+    fi
+    action "" APT-RESIDUAL.grub.act.2
+    caution APT-RESIDUAL.grub.caution
+    evidence "$(t APT-RESIDUAL.ev.2)" "$residual_grub"
+    evidence "$(t APT-RESIDUAL.ev.3)" "$residual_other"
+elif [[ -n "$residual" ]]; then
     finding INFO APT-RESIDUAL "$(t APT-RESIDUAL.info.title n="$(wc -l <<<"$residual")")"
     impact APT-RESIDUAL.info.impact
     action "apt purge --simulate '~c'" APT-RESIDUAL.info.act.1

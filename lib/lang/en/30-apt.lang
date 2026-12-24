@@ -74,6 +74,12 @@ APT-RESIDUAL.info.act.1=Lists the leftover settings that would be deleted. Simul
 APT-RESIDUAL.info.act.2=Deletes those leftover settings. Cannot be undone: a package installed again later starts with its default settings.
 APT-RESIDUAL.info.caution=Review the list first. Keep the leftovers of a package you plan to install again with your own settings.
 APT-RESIDUAL.ev.1=Packages in 'rc' state
+APT-RESIDUAL.grub.impact=These packages were removed, but their system-wide settings stayed behind. Harmless as they are. One of them is an old variant of GRUB, the program that starts the computer: its settings file is also used by the GRUB installed today, so it must not be cleaned up.
+APT-RESIDUAL.grub.act.1=Lists the leftover settings that would be deleted, GRUB left out. Simulation only. Keep the quotes, and check that no name starting with grub is in the list.
+APT-RESIDUAL.grub.act.2=Leave the leftover GRUB package as it is: it takes almost no space and does nothing.
+APT-RESIDUAL.grub.caution=Never purge the leftover GRUB package, nor all leftovers at once with 'apt purge ~c': this deletes /etc/default/grub, the settings of the GRUB in use, then offers to delete the content of /boot/grub. Answering yes can prevent the computer from starting. For the other packages, keep the leftovers of those you plan to install again.
+APT-RESIDUAL.ev.2=Leftover GRUB packages in 'rc' state, to keep
+APT-RESIDUAL.ev.3=Other packages in 'rc' state
 
 # ---- APT-REPO-DISABLED ----
 APT-REPO-DISABLED.info.title=Disabled third-party repository entries: {n}

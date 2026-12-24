@@ -74,6 +74,12 @@ APT-RESIDUAL.info.act.1=Liste les réglages restants qui seraient supprimés. Si
 APT-RESIDUAL.info.act.2=Supprime ces réglages restants. Irréversible : un paquet réinstallé plus tard repartira de ses réglages par défaut.
 APT-RESIDUAL.info.caution=Relisez d'abord la liste. Gardez les restes d'un paquet que vous comptez réinstaller avec vos propres réglages.
 APT-RESIDUAL.ev.1=Paquets à l'état « rc »
+APT-RESIDUAL.grub.impact=Ces paquets ont été retirés, mais leurs réglages communs à tout le système sont restés. Sans danger en l'état. L'un d'eux est une ancienne variante de GRUB, le programme qui démarre l'ordinateur : son fichier de réglages sert aussi au GRUB installé aujourd'hui, il ne faut donc pas le nettoyer.
+APT-RESIDUAL.grub.act.1=Liste les réglages restants qui seraient supprimés, GRUB mis à part. Simple simulation. Gardez les guillemets, et vérifiez qu'aucun nom commençant par grub ne figure dans la liste.
+APT-RESIDUAL.grub.act.2=Laissez le reste du paquet GRUB tel quel : il ne prend presque pas de place et ne fait rien.
+APT-RESIDUAL.grub.caution=Ne purgez jamais le reste du paquet GRUB, ni tous les restes d'un coup avec 'apt purge ~c' : cela supprime /etc/default/grub, les réglages du GRUB utilisé, puis propose de supprimer le contenu de /boot/grub. Répondre oui peut empêcher l'ordinateur de démarrer. Pour les autres paquets, gardez les restes de ceux que vous comptez réinstaller.
+APT-RESIDUAL.ev.2=Restes de paquets GRUB à l'état « rc », à garder
+APT-RESIDUAL.ev.3=Autres paquets à l'état « rc »
 
 # ---- APT-REPO-DISABLED ----
 APT-REPO-DISABLED.info.title=Entrées de dépôts tiers désactivées : {n}

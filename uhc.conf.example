@@ -28,8 +28,9 @@ APT_LISTS_MAX_AGE=7
 # Report when more kernel images than this are installed.
 OLD_KERNELS_WARN=3
 
-# Report when snaps have not been refreshed for more than this (days).
-# Snap normally refreshes them several times a day.
+# Warn when snap has not looked for updates for more than this (days), or when
+# a snap has an update available and its installed version was set up longer ago
+# than this. Snap normally looks for updates several times a day.
 SNAP_REFRESH_MAX_AGE=14
 
 # Report a battery whose full capacity fell below this share (percent)

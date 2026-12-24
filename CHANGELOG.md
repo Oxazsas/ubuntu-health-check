@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- `APT-RESIDUAL` no longer proposes to purge a leftover GRUB package (often
+  `grub-pc` on a UEFI computer) while another one is installed. That purge
+  deletes `/etc/default/grub`, shared with the GRUB in use, and offers to empty
+  `/boot/grub`, which can make the computer unbootable. Other leftovers are
+  still proposed, with a pattern that leaves GRUB out.
+- `SNAP-REFRESH` now reports snap updates that are available but not installed,
+  with the installed and available versions: INFO, or WARNING when the installed
+  version was set up more than `SNAP_REFRESH_MAX_AGE` days ago. Until now it
+  only read the date of the last automatic check, and said "Snaps updated 0
+  day(s) ago" while a browser was two versions behind. The list comes from
+  `snap refresh --list`, which installs nothing: the local snapd asks the Snap
+  Store. Offline, this part is reported as partial.
+- The other `SNAP-REFRESH` messages now speak of the last check, not of the last
+  update.
+
 ## 2.12.0
 
 The audit can now schedule itself, and Ubuntu Desktop gets an optional icon in

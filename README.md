@@ -386,7 +386,7 @@ message.
 | `APT-STUCK-VERSION`                      | Installed version from a removed/disabled source while Ubuntu offers another version (never updated) |
 | `APT-OBSOLETE`                           | Packages no repository provides at all                                                               |
 | `APT-OBSOLETE-KERNEL`                    | Obsolete kernel-related packages                                                                     |
-| `APT-RESIDUAL`                           | Removed packages with leftover configuration (`rc`)                                                  |
+| `APT-RESIDUAL`                           | Removed packages with leftover configuration (`rc`); a leftover `grub-*` package is kept out of the proposed purge while another GRUB is installed |
 | `APT-REPO-DISABLED`                      | Disabled third-party repositories                                                                    |
 | `APT-REPO-LEFTOVER`                      | `.distUpgrade`, `.save`, `.disabled`… files in `sources.list.d`                                      |
 | `APT-REPO-THIRDPARTY`                    | Enabled third-party repositories                                                                     |
@@ -404,7 +404,7 @@ message.
 | ID                 | Check                                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------------------ |
 | `SNAP-ERRORS`      | Failed snap operations (usually repeated refresh failures; told apart when the errors point to the Snap Store or the network) |
-| `SNAP-REFRESH`     | Snaps not refreshed for more than `SNAP_REFRESH_MAX_AGE` days, or refreshes on hold (WARNING for all snaps, INFO for some)  |
+| `SNAP-REFRESH`     | Snap updates available but not installed (INFO; WARNING when the installed revision was set up more than `SNAP_REFRESH_MAX_AGE` days ago), no automatic check for that many days, or refreshes on hold (WARNING for all snaps, INFO for some). The local snapd asks the Snap Store; partial when offline |
 | `SNAP-BRANCH`      | Snaps following a channel branch made for another Ubuntu release (e.g. `latest/stable/ubuntu-25.10` on 26.04) |
 | `SNAP-DUPLICATE`   | Same software installed as snap **and** deb (warning when both provide a service, otherwise info)      |
 | `SNAP-PUBLISHER`   | Snaps from non-verified publishers                                                                     |
@@ -637,8 +637,9 @@ packages, report retention, language) are documented in
 [`uhc.conf.example`](uhc.conf.example). Invalid values are rejected and the
 default is kept.
 
-`SNAP_REFRESH_MAX_AGE` (days, default 14) sets how old the last snap refresh
-may be before `SNAP-REFRESH` reports it. `BATTERY_HEALTH_WARN` (percent,
+`SNAP_REFRESH_MAX_AGE` (days, default 14) sets how old the last automatic check
+for snap updates may be before `SNAP-REFRESH` warns, and how long a snap may
+keep its installed version while an update is available. `BATTERY_HEALTH_WARN` (percent,
 default 60) is the share of its design capacity below which a battery is
 reported by `HW-BATTERY`. `BACKUP_MAX_AGE` (days, default 30) is the age of
 the last backup of a scheduled tool above which `BAK-STATUS` warns; raise it
