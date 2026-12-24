@@ -24,6 +24,10 @@ APT-UPGRADES.info.title={n} mise(s) à jour hors sécurité en attente
 APT-UPGRADES.info.impact=Ces mises à jour apportent des corrections de bogues et des améliorations, pas des correctifs de sécurité. Rien d'urgent : installez-les quand cela vous arrange.
 APT-UPGRADES.info.act.1=Installe les mises à jour en attente. apt affiche la liste et demande confirmation avant de commencer ; cette commande ne retire jamais de paquet.
 APT-UPGRADES.ev.1=apt list --upgradable
+APT-UPGRADES.kept.act.1=Certaines mises à jour sont retenues : elles exigent de retirer un autre paquet (souvent le pilote d'un ancien noyau), ce que 'apt upgrade' ne fait jamais. Montre tout ce qui serait installé et retiré. Simple simulation.
+APT-UPGRADES.kept.act.2=Installe toutes les mises à jour en attente, y compris celles qui sont retenues, et retire les paquets qui les bloquent. apt affiche les deux listes et demande confirmation avant de commencer.
+APT-UPGRADES.kept.caution=Avant de confirmer 'apt full-upgrade', lisez la liste des paquets à retirer : elle peut contenir d'anciens noyaux entiers, c'est normal. Arrêtez-vous si elle contient ubuntu-desktop, ubuntu-desktop-minimal, le noyau en cours d'utilisation ou un programme dont vous vous servez.
+APT-UPGRADES.ev.kept=Paquets retenus par 'apt upgrade'
 APT-UPGRADES.ok.title=Aucune mise à jour en attente
 
 # ---- APT-PHASED ----

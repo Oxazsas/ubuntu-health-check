@@ -258,6 +258,35 @@ pkg_in_repo() {
     [[ -n "$(apt-cache "${APT_RO[@]}" madison "$1" 2>/dev/null)" ]]
 }
 
+# apt_simulate_upgrade — simulate 'apt upgrade' once per run (no root needed,
+# nothing changed) and set, one package name per line:
+#   APT_SIM_PHASED  upgrades deferred by Ubuntu's phased updates;
+#   APT_SIM_KEPT    upgrades that 'apt upgrade' will not install, because they
+#                   need another package to be removed (full-upgrade does it);
+#   APT_SIM_HELD    packages put on hold by the user (apt-mark hold).
+# apt-get lists the three kinds under "kept back": the first and the last are
+# taken out. --with-new-pkgs: 'apt upgrade' installs new dependencies, which
+# 'apt-get upgrade' alone does not. Names lose their ':arch' suffix, as in
+# 'apt list'. If the simulation fails, the first two lists are empty.
+APT_SIM_DONE=0; APT_SIM_PHASED=""; APT_SIM_KEPT=""; APT_SIM_HELD=""
+apt_simulate_upgrade() {
+    local sim
+    (( APT_SIM_DONE )) && return 0
+    APT_SIM_DONE=1
+    APT_SIM_HELD="$(apt-mark "${APT_RO[@]}" showhold 2>/dev/null | sed 's/:.*//')"
+    sim="$(run apt-get "${APT_RO[@]}" -s --with-new-pkgs upgrade)" || return 0
+    APT_SIM_PHASED="$(apt_sim_list "The following upgrades have been deferred due to phasing:" <<<"$sim")"
+    APT_SIM_KEPT="$(apt_sim_list "The following packages have been kept back:" <<<"$sim" \
+                    | grep -vxF -f <(printf '%s\n' "$APT_SIM_PHASED" "$APT_SIM_HELD" | grep .))"
+}
+# apt_sim_list HEADER — the package names listed under HEADER, on indented
+# lines, in the output of apt-get read on stdin.
+apt_sim_list() {
+    awk -v header="$1" '$0 == header {f = 1; next}
+        f && /^[[:space:]]/ {for (i = 1; i <= NF; i++) {sub(/:.*/, "", $i); print $i}; next}
+        f {exit}'
+}
+
 # is_ignored ID — true if ID is listed in IGNORE_CHECKS (config file).
 is_ignored() {
     local id
@@ -368,6 +397,39 @@ plan_record() {
         line+=$'\t'"${f//$'\n'/ }"
     done
     printf '%s\n' "$line" >>"$LAST_PLAN_FILE"
+}
+
+# plan_first ID — move the findings ID to the top of their action plan
+# (critical or warning), when they must be dealt with before the others.
+plan_first() {
+    local file
+    for file in "$PLAN_CRIT_FILE" "$PLAN_WARN_FILE"; do
+        [[ -s "$file" ]] || continue
+        awk -F'\t' -v id="$1" '
+            $1 == "F" { first = ($2 == id) }
+            first { print; next }
+            { rest = rest $0 "\n" }
+            END { printf "%s", rest }' "$file" >"${file}.tmp" && mv -f "${file}.tmp" "$file"
+    done
+}
+
+# prior_caution ID TEXT — add a precaution to the finding ID, already written
+# by this module or an earlier one: right under its title, before anything
+# else, in the report body and in the action plan. For a fact found later that
+# changes what the user should do. Nothing happens if ID was not reported.
+prior_caution() {
+    local id="$1" text file
+    text="$(clean_para "$2")"; text="${text//$'\t'/ }"; text="${text//$'\n'/ }"
+    for file in "$PLAN_CRIT_FILE" "$PLAN_WARN_FILE"; do
+        [[ -s "$file" ]] || continue
+        TEXT="$text" awk -F'\t' -v id="$id" '
+            { print }
+            $1 == "F" && $2 == id { print "C\t" ENVIRON["TEXT"] }' "$file" >"${file}.tmp" && mv -f "${file}.tmp" "$file"
+    done
+    TEXT="$(md_caution "$text")" awk -v tag="\`${id}\`" '
+        { print }
+        !done && /^### / && substr($0, length($0) - length(tag) + 1) == tag { print ENVIRON["TEXT"]; done = 1 }' \
+        "$BODY_FILE" >"${BODY_FILE}.tmp" && mv -f "${BODY_FILE}.tmp" "$BODY_FILE"
 }
 
 # Markdown blocks of a finding, shared by the report body and the action plan.

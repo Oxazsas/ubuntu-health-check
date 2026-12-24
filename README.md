@@ -373,14 +373,14 @@ message.
 | `KRN-PENDING`       | Newer kernel offered by the repositories but not installed                                        |
 | `KRN-OLD`           | Number of kernel images installed                                                                 |
 | `KRN-NONE`          | No distribution kernel (container, WSL)                                                           |
-| `KRN-MODULES`       | Out-of-tree drivers (`linux-modules-<driver>-<kernel>` packages, DKMS) missing for an installed kernel that another installed kernel has: WARNING for the running or newest kernel, INFO for an older fallback kernel |
+| `KRN-MODULES`       | Out-of-tree drivers (`linux-modules-<driver>-<kernel>` packages, DKMS) missing for an installed kernel that another installed kernel has: WARNING for the running or newest kernel, INFO for an older fallback kernel. When the kernel of the next boot lacks one, this comes first among the warnings of the action plan, and the advice to restart says to wait |
 
 ### APT packages and repositories
 
 | ID                                       | Check                                                                                                |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `APT-LISTS-AGE`                          | Age of the package lists (results depend on them)                                                    |
-| `APT-SECURITY-UPGRADES` / `APT-UPGRADES` | Pending updates (excluding those deferred by phased updates)                                         |
+| `APT-SECURITY-UPGRADES` / `APT-UPGRADES` | Pending updates (excluding those deferred by phased updates). When some are kept back because they need a removal, `apt full-upgrade` is proposed, simulation first |
 | `APT-PHASED`                             | Updates deferred by Ubuntu's phased updates (normal, installed later on their own)                   |
 | `APT-HELD`                               | Packages on hold                                                                                     |
 | `APT-STUCK-VERSION`                      | Installed version from a removed/disabled source while Ubuntu offers another version (never updated) |

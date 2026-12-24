@@ -37,24 +37,34 @@ else
 fi
 
 # ---- pending upgrades and holds ---------------------------------------------
-n_upg=0; n_sec=0; phased=""
+n_upg=0; n_sec=0; phased=""; upg_now=""
+# kept_actions — what to do about the pending upgrades that 'apt upgrade' leaves
+# out: 'apt full-upgrade' for the packages kept back; if there is nothing but
+# packages on hold, the list of holds.
+kept_actions() {
+    if [[ -n "$APT_SIM_KEPT" ]]; then
+        action "apt full-upgrade --simulate" APT-UPGRADES.kept.act.1
+        action "sudo apt full-upgrade" APT-UPGRADES.kept.act.2
+        caution APT-UPGRADES.kept.caution
+    elif [[ -z "$upg_now" ]]; then
+        action "apt-mark showhold" APT-HELD.warn.act.1
+    fi
+}
 if upgradable="$(apt "${APT_RO[@]}" list --upgradable 2>/dev/null)"; then
     upgradable="$(grep -v '^Listing' <<<"$upgradable")"
-    # Upgrades held back by Ubuntu's phased updates are listed by a simulated
-    # upgrade (no root needed, nothing changed) under a dedicated header, as
-    # indented lines of package names. They are reported apart and not counted
-    # as pending. Older apt versions print no such header: nothing changes.
-    if [[ -n "$upgradable" ]] && sim="$(run apt-get "${APT_RO[@]}" -s upgrade)"; then
-        phased="$(awk '/^The following upgrades have been deferred due to phasing:$/ {f = 1; next}
-                       f && /^[[:space:]]/ {for (i = 1; i <= NF; i++) print $i; next}
-                       f {exit}' <<<"$sim")"
+    # Upgrades held back by Ubuntu's phased updates are reported apart and not
+    # counted as pending. Older apt versions do not list them: nothing changes.
+    # Among the others, 'apt upgrade' leaves out the packages kept back or on
+    # hold: it is proposed only if it would install something.
+    if [[ -n "$upgradable" ]]; then
+        apt_simulate_upgrade
+        phased="$APT_SIM_PHASED"
     fi
     if [[ -n "$phased" ]]; then
-        # apt-get names foreign-architecture packages 'name:arch'; 'apt list'
-        # prints the bare name, so the suffix is dropped before comparing.
-        upgradable="$(awk -F/ 'NR==FNR {sub(/:.*/, ""); skip[$0] = 1; next} !($1 in skip)' <(printf '%s\n' "$phased") - <<<"$upgradable")"
+        upgradable="$(awk -F/ 'NR==FNR {skip[$0] = 1; next} !($1 in skip)' <(printf '%s\n' "$phased") - <<<"$upgradable")"
     fi
     if [[ -n "$upgradable" ]]; then
+        upg_now="$(awk -F/ 'NR==FNR {skip[$0] = 1; next} !($1 in skip)' <(printf '%s\n' "$APT_SIM_KEPT" "$APT_SIM_HELD") - <<<"$upgradable")"
         n_upg=$(wc -l <<<"$upgradable")
         n_sec=$(grep -c -- '-security' <<<"$upgradable")
     fi
@@ -68,15 +78,19 @@ elif (( n_sec > 0 )); then
     finding WARNING APT-SECURITY-UPGRADES "$(t APT-SECURITY-UPGRADES.warn.title n="$n_sec" total="$n_upg")"
     impact APT-SECURITY-UPGRADES.warn.impact
     action "apt list --upgradable" APT-SECURITY-UPGRADES.warn.act.1
-    action "sudo apt upgrade" APT-SECURITY-UPGRADES.warn.act.2
+    [[ -n "$upg_now" ]] && action "sudo apt upgrade" APT-SECURITY-UPGRADES.warn.act.2
+    kept_actions
     action "" APT-SECURITY-UPGRADES.warn.act.3
     caution APT-SECURITY-UPGRADES.warn.caution
     evidence "$(t APT-SECURITY-UPGRADES.ev.1)" "$upgradable"
+    evidence "$(t APT-UPGRADES.ev.kept)" "$APT_SIM_KEPT"
 elif (( n_upg > 0 )); then
     finding INFO APT-UPGRADES "$(t APT-UPGRADES.info.title n="$n_upg")"
     impact APT-UPGRADES.info.impact
-    action "sudo apt upgrade" APT-UPGRADES.info.act.1
+    [[ -n "$upg_now" ]] && action "sudo apt upgrade" APT-UPGRADES.info.act.1
+    kept_actions
     evidence "$(t APT-UPGRADES.ev.1)" "$upgradable"
+    evidence "$(t APT-UPGRADES.ev.kept)" "$APT_SIM_KEPT"
 else
     finding OK APT-UPGRADES "$(t APT-UPGRADES.ok.title)"
 fi

@@ -99,7 +99,14 @@ else
             impact KRN-PENDING.warn.impact package="$meta"
             action "apt list --upgradable" KRN-PENDING.warn.act.1
             action "apt-cache policy ${meta_cmd}" KRN-PENDING.warn.act.2
-            action "sudo apt upgrade" KRN-PENDING.warn.act.3
+            apt_simulate_upgrade
+            if grep -qxF -- "$meta" <<<"$APT_SIM_KEPT"; then
+                action "apt full-upgrade --simulate" APT-UPGRADES.kept.act.1
+                action "sudo apt full-upgrade" APT-UPGRADES.kept.act.2
+                caution APT-UPGRADES.kept.caution
+            else
+                action "sudo apt upgrade" KRN-PENDING.warn.act.3
+            fi
             caution KRN-PENDING.warn.caution
         fi
     done
@@ -149,7 +156,8 @@ else
             [[ " $km_families " == *" $mod "* ]] || km_families+="$mod "
         done < <(run dkms status)
     fi
-    km_warn=""; km_info=""; km_lines=""; km_present=""; km_pkgs=()
+    km_warn=""; km_info=""; km_lines=""; km_present=""
+    km_pkgs=(); km_warn_pkgs=(); km_warn_fams=""; km_warn_dkms=0
     for fam in $km_families; do
         km_with=""; km_without=()
         for k in "${km_kernels[@]}"; do
@@ -170,23 +178,69 @@ else
             fi
             if [[ "$k" == "$running" || "$k" == "$latest_installed" ]]; then
                 [[ " $km_warn " == *" $k "* ]] || km_warn+="$k "
+                if [[ "$fam" == dkms:* ]]; then
+                    km_warn_dkms=1
+                else
+                    km_warn_pkgs+=("linux-modules-${km_pkg[$fam]}-${k}")
+                    km_warn_fams+="$fam "
+                fi
             else
                 [[ " $km_info " == *" $k "* ]] || km_info+="$k "
             fi
         done
     done
     km_warn="${km_warn% }"; km_info="${km_info% }"
-    # A single missing package is named in the proposed commands.
-    km_cmd="<package>"
-    (( ${#km_pkgs[@]} == 1 )) && km_cmd="$(safe_name "${km_pkgs[0]}" "<package>")"
+    # The proposed commands name the missing packages: for a warning, only
+    # those of the running and newest kernels (an old kernel's package is often
+    # no longer offered, and would make the whole command fail).
+    [[ -n "$km_warn" ]] && km_pkgs=("${km_warn_pkgs[@]}")
+    km_cmd=""; km_offered=1
+    for pkg in "${km_pkgs[@]}"; do
+        km_cmd+="${km_cmd:+ }$(safe_name "$pkg" "<package>")"
+        [[ -z "$km_warn" ]] || pkg_in_repo "$pkg" || km_offered=0
+    done
+    [[ "$km_cmd" == *"<package>"* ]] && km_offered=0
+    # The driver of a new kernel is brought by a metapackage
+    # (linux-modules-nvidia-595-open-generic-hwe-26.04). When that one is kept
+    # back, only full-upgrade installs the driver with what it needs.
+    km_kept=0
+    if [[ -n "$km_warn_fams" ]]; then
+        apt_simulate_upgrade
+        for fam in $km_warn_fams; do
+            [[ $'\n'"$APT_SIM_KEPT" == *$'\n'"linux-modules-${fam}-"* ]] && km_kept=1
+        done
+    fi
     if [[ -n "$km_warn" ]]; then
-        finding WARNING KRN-MODULES "$(t KRN-MODULES.warn.title kernels="${km_warn// /, }")"
+        # The newest kernel, not running yet, lacks a driver: restarting is what
+        # triggers the problem, so this comes before the advice to restart. (When
+        # only the running kernel lacks it, restarting is the way out.)
+        km_next=0
+        [[ "$running" != "$latest_installed" && "$newest" == "$latest_installed" \
+           && " $km_warn " == *" $latest_installed "* ]] && km_next=1
+        if (( km_next )); then
+            finding WARNING KRN-MODULES "$(t KRN-MODULES.next.title kernel="$latest_installed")"
+        else
+            finding WARNING KRN-MODULES "$(t KRN-MODULES.warn.title kernels="${km_warn// /, }")"
+        fi
         impact KRN-MODULES.warn.impact
         action "apt list --installed 'linux-modules-*'" KRN-MODULES.act.list
         have dkms && action "dkms status" KRN-MODULES.act.dkms
-        (( ${#km_pkgs[@]} > 0 )) && action "sudo apt install --simulate ${km_cmd}" KRN-MODULES.act.simulate
-        action "" KRN-MODULES.warn.act.headers
+        if (( km_kept )); then
+            action "apt full-upgrade --simulate" KRN-MODULES.kept.act.1 packages="$km_cmd"
+            action "sudo apt full-upgrade" APT-UPGRADES.kept.act.2
+            caution APT-UPGRADES.kept.caution
+        elif (( ${#km_pkgs[@]} > 0 )); then
+            action "sudo apt install --simulate ${km_cmd}" KRN-MODULES.act.simulate
+            (( km_offered )) && action "sudo apt install ${km_cmd}" KRN-MODULES.warn.act.install
+        fi
+        (( km_warn_dkms )) && action "" KRN-MODULES.warn.act.headers
         caution KRN-MODULES.warn.caution
+        if (( km_next )) && [[ "$LAST_FINDING_IGNORED" == 0 ]]; then
+            plan_first KRN-MODULES
+            for id in SYS-REBOOT KRN-RUNNING; do
+                prior_caution "$id" "$(t KRN-MODULES.next.hold kernel="$latest_installed")"
+            done
+        fi
     elif [[ -n "$km_info" ]]; then
         finding INFO KRN-MODULES "$(t KRN-MODULES.info.title kernels="${km_info// /, }")"
         impact KRN-MODULES.info.impact

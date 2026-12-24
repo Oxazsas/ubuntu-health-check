@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `APT-SECURITY-UPGRADES`, `APT-UPGRADES` and `KRN-PENDING` recognise updates
+  that `apt upgrade` keeps back because another package must be removed. They
+  propose `apt full-upgrade`, simulation first, and list those packages.
+  `apt upgrade` is no longer proposed when it would install nothing.
+- `KRN-MODULES` names the missing driver packages of the running and newest
+  kernels instead of `<package>`, and proposes their installation, or
+  `apt full-upgrade` when the driver is kept back.
+- Action plan: when the kernel of the next boot lacks a driver (NVIDIA, for
+  example), `KRN-MODULES` now comes before the other warnings, and `SYS-REBOOT`
+  and `KRN-RUNNING` say not to restart yet. The plan used to advise a restart
+  first, which could end on a black screen.
 - `APT-RESIDUAL` no longer proposes to purge a leftover GRUB package (often
   `grub-pc` on a UEFI computer) while another one is installed. That purge
   deletes `/etc/default/grub`, shared with the GRUB in use, and offers to empty

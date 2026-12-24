@@ -24,6 +24,10 @@ APT-UPGRADES.info.title={n} non-security upgrade(s) pending
 APT-UPGRADES.info.impact=These updates bring bug fixes and improvements, not security fixes. Nothing urgent: install them when it suits you.
 APT-UPGRADES.info.act.1=Installs the pending updates. apt shows the list and asks for confirmation first; it never removes packages with this command.
 APT-UPGRADES.ev.1=apt list --upgradable
+APT-UPGRADES.kept.act.1=Some updates are kept back: they need another package to be removed (often the driver of an old kernel), which 'apt upgrade' never does. Shows everything that would be installed and removed. Simulation only.
+APT-UPGRADES.kept.act.2=Installs all pending updates, those kept back included, and removes the packages that block them. apt shows both lists and asks for confirmation first.
+APT-UPGRADES.kept.caution=Before confirming 'apt full-upgrade', read the list of packages to be removed: it can include whole old kernels, which is normal. Stop if it contains ubuntu-desktop, ubuntu-desktop-minimal, the kernel you are running or a program you use.
+APT-UPGRADES.ev.kept=Packages kept back by 'apt upgrade'
 APT-UPGRADES.ok.title=No pending upgrades
 
 # ---- APT-PHASED ----
